@@ -3,36 +3,35 @@
     "name": "Life OS",
     "slug": "life-os",
     "version": "1.0.0",
-    "runtimeVersion": "1.0.0",
     "orientation": "portrait",
-    "userInterfaceStyle": "automatic",
+    "userInterfaceStyle": "dark",
     "scheme": "lifeos",
     "icon": "./assets/life-os-icon.png",
     "splash": {
       "image": "./assets/life-os-splash-concept.png",
       "resizeMode": "contain",
-      "backgroundColor": "#ffffff"
+      "backgroundColor": "#0A0A1A"
     },
-    "updates": {
-      "url": "https://u.expo.dev/07379fdc-0aa6-491d-9413-f95c03a9b5a1"
+    "androidStatusBar": {
+      "barStyle": "light-content",
+      "backgroundColor": "#0A0A1A"
     },
     "android": {
       "package": "com.lifeos.app",
       "edgeToEdgeEnabled": true,
       "adaptiveIcon": {
         "foregroundImage": "./assets/life-os-icon.png",
-        "backgroundColor": "#6366F1"
+        "backgroundColor": "#0A0A1A"
       }
     },
     "plugins": [
-      "expo-router",
-      "expo-updates"
+      "expo-router"
     ],
     "extra": {
       "eas": {
-        "projectId": "07379fdc-0aa6-491d-9413-f95c03a9b5a1"
+        "projectId": "3e6b3abc-8613-4906-aa61-c21b969aed18"
       }
     },
-    "owner": "khaled133"
+    "owner": "zero13s-team"
   }
 }

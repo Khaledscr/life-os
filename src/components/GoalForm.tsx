@@ -13,6 +13,7 @@ import { ThemedText } from './ThemedText';
 import { useTheme } from '../theme/ThemeContext';
 import { Goal, CreateGoalInput, UpdateGoalInput } from '../types/goal';
 import { DatePicker } from './DatePicker';
+import { Ionicons } from '@expo/vector-icons';
 
 interface GoalFormProps {
   visible: boolean;
@@ -32,35 +33,47 @@ export const GoalForm: React.FC<GoalFormProps> = ({
   const [description, setDescription] = useState('');
   const [targetDate, setTargetDate] = useState('');
   const [showDatePicker, setShowDatePicker] = useState(false);
+  const [trackProgress, setTrackProgress] = useState(false);
+  const [currentValue, setCurrentValue] = useState('0');
+  const [targetValue, setTargetValue] = useState('100');
+  const [unit, setUnit] = useState('');
+  const [startValue, setStartValue] = useState('50');
 
   useEffect(() => {
-    if (initialData) {
-      setTitle(initialData.title);
-      setDescription(initialData.description || '');
-      setTargetDate(initialData.targetDate || '');
-    } else {
-      setTitle('');
-      setDescription('');
-      setTargetDate('');
+    if (visible) {
+      if (initialData) {
+        setTitle(initialData.title);
+        setDescription(initialData.description || '');
+        setTargetDate(initialData.targetDate || '');
+        setTrackProgress(initialData.trackProgress || false);
+        setCurrentValue(String(initialData.currentValue || 0));
+        setTargetValue(String(initialData.targetValue || 100));
+        setUnit(initialData.unit || '');
+      } else {
+        setTitle('');
+        setDescription('');
+        setTargetDate('');
+        setTrackProgress(false);
+        setCurrentValue('0');
+        setTargetValue('100');
+        setUnit('');
+      }
     }
-  }, [initialData, visible]);
+  }, [visible, initialData]);
 
   const handleSubmit = () => {
     if (!title.trim()) return;
 
-    if (initialData) {
-      onSubmit({
-        title: title.trim(),
-        description: description.trim(),
-        targetDate: targetDate || null,
-      });
-    } else {
-      onSubmit({
-        title: title.trim(),
-        description: description.trim(),
-        targetDate: targetDate || null,
-      });
-    }
+    onSubmit({
+      title: title.trim(),
+      description: description.trim(),
+      targetDate: targetDate || null,
+      trackProgress,
+      startValue: trackProgress ? Number(startValue) || 0 : 0,
+      currentValue: trackProgress ? Number(currentValue) || 0 : 0,
+      targetValue: trackProgress ? Number(targetValue) || 100 : 100,
+      unit: trackProgress ? unit.trim() : '',
+    });
 
     onClose();
   };
@@ -152,6 +165,93 @@ export const GoalForm: React.FC<GoalFormProps> = ({
                   {targetDate || 'Select date'}
                 </ThemedText>
               </TouchableOpacity>
+              
+              {/*Track Progress Toggle*/}
+              <TouchableOpacity
+                onPress={() => setTrackProgress(!trackProgress)}
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  paddingVertical: spacing.sm,
+                  marginBottom: spacing.md,
+                }}
+              >
+                <View style={{
+                  width: 22, height: 22, borderRadius: 4, borderWidth: 2,
+                  borderColor: trackProgress ? colors.primary : colors.border,
+                  backgroundColor: trackProgress ? colors.primary : 'transparent',
+                  marginRight: spacing.sm,
+                  justifyContent: 'center', alignItems: 'center',
+                }}>
+                  {trackProgress && <Ionicons name="checkmark" size={16} color="#FFF" />}
+                </View>
+                <ThemedText variant="body">Track progress (e.g., weight, savings)</ThemedText>
+              </TouchableOpacity>
+
+              {/* Progress Fields */}
+              {trackProgress && (
+                <View style={{ flexDirection: 'row', gap: 4, marginBottom: spacing.md }}>
+                  <View style={{ flex: 1 }}>
+                    <ThemedText variant="label">Start</ThemedText>
+                    <TextInput
+                      value={startValue}
+                      onChangeText={setStartValue}
+                      placeholder="50"
+                      keyboardType="numeric"
+                      placeholderTextColor={colors.textSecondary}
+                      style={{
+                        backgroundColor: colors.background, color: colors.text,
+                        padding: spacing.xs, borderRadius: 8, borderWidth: 1,
+                        borderColor: colors.border, fontSize: 14, textAlign: 'center',
+                      }}
+                    />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <ThemedText variant="label">Current</ThemedText>
+                    <TextInput
+                      value={currentValue}
+                      onChangeText={setCurrentValue}
+                      placeholder="50"
+                      keyboardType="numeric"
+                      placeholderTextColor={colors.textSecondary}
+                      style={{
+                        backgroundColor: colors.background, color: colors.text,
+                        padding: spacing.xs, borderRadius: 8, borderWidth: 1,
+                        borderColor: colors.border, fontSize: 14, textAlign: 'center',
+                      }}
+                    />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <ThemedText variant="label">Target</ThemedText>
+                    <TextInput
+                      value={targetValue}
+                      onChangeText={setTargetValue}
+                      placeholder="65"
+                      keyboardType="numeric"
+                      placeholderTextColor={colors.textSecondary}
+                      style={{
+                        backgroundColor: colors.background, color: colors.text,
+                        padding: spacing.xs, borderRadius: 8, borderWidth: 1,
+                        borderColor: colors.border, fontSize: 14, textAlign: 'center',
+                      }}
+                    />
+                  </View>
+                  <View style={{ width: 55 }}>
+                    <ThemedText variant="label">Unit</ThemedText>
+                    <TextInput
+                      value={unit}
+                      onChangeText={setUnit}
+                      placeholder="kg"
+                      placeholderTextColor={colors.textSecondary}
+                      style={{
+                        backgroundColor: colors.background, color: colors.text,
+                        padding: spacing.xs, borderRadius: 8, borderWidth: 1,
+                        borderColor: colors.border, fontSize: 14, textAlign: 'center',
+                      }}
+                    />
+                  </View>
+                </View>
+              )}
 
               <View style={{ flexDirection: 'row', gap: spacing.sm }}>
                 <TouchableOpacity

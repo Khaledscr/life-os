@@ -11,19 +11,20 @@ export default function TabLayout() {
   return (
     <Tabs
       screenOptions={{
-        tabBarActiveTintColor: colors.primary,
-        tabBarInactiveTintColor: colors.textSecondary,
+        headerShown: false,
+        tabBarActiveTintColor: '#A78BFA',
+        tabBarInactiveTintColor: '#4A4A6A',
         tabBarStyle: {
-          backgroundColor: tabBgColor,
-          borderTopColor: colors.border,
+          backgroundColor: '#0D0D20',
+          borderTopColor: '#7C3AED30',
           borderTopWidth: 1,
-          height: 95,
-          paddingBottom: 25,
+          height: 105,
+          paddingBottom: 30,
           paddingTop: 8,
           elevation: 8,
         },
         tabBarLabelStyle: {
-          fontSize: 11,
+          fontSize: 12,
           fontWeight: '600',
           marginBottom: 0,
           marginTop: 0,
@@ -33,11 +34,11 @@ export default function TabLayout() {
           marginBottom: -4,
         },
         headerStyle: {
-          backgroundColor: colors.background,
+          backgroundColor: '#0A0A1A',
           elevation: 0,
           shadowOpacity: 0,
         },
-        headerTintColor: colors.text,
+        headerTintColor: '#E2E8F0',
         headerTitleStyle: {
           fontWeight: '700',
           fontSize: 20,
@@ -48,18 +49,9 @@ export default function TabLayout() {
         name="index"
         options={{
           title: 'Home',
-          headerTitle: 'Life OS',
+          headerShown: false,
           tabBarIcon: ({ color }) => (
             <Ionicons name="home" size={20} color={color} />
-          ),
-        }}
-      />
-      <Tabs.Screen
-        name="vision"
-        options={{
-          title: 'Vision',
-          tabBarIcon: ({ color }) => (
-            <Ionicons name="eye" size={20} color={color} />
           ),
         }}
       />

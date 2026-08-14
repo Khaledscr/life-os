@@ -16,7 +16,8 @@ import { useGoalStore } from '../../src/store/useGoalStore';
 import { useGamificationStore, Achievement } from '../../src/store/useGamificationStore';
 import { Habit, CreateHabitInput } from '../../src/types/habit';
 import { Ionicons } from '@expo/vector-icons';
-import { useAIStore } from '../../src/store/useAIStore';
+import { usePlayerStore } from '../../src/store/usePlayerStore';
+import { LevelUpPopup } from '../../src/components/LevelUpPopup';
 
 export default function HabitsScreen() {
   const { colors, spacing } = useTheme();
@@ -27,7 +28,7 @@ export default function HabitsScreen() {
   const toggleCompletion = useHabitStore((state) => state.toggleCompletion);
   const getStreak = useHabitStore((state) => state.getStreak);
   const allGoals = useGoalStore((state) => state.goals);
-  const clearAnalysis = useAIStore((state) => state.clearAnalysis);
+  const addGold = usePlayerStore((state) => state.addGold);
   const { addXP, checkAchievements, newlyUnlocked, clearNewlyUnlocked, showNextAchievement } = useGamificationStore();
 
   
@@ -124,39 +125,75 @@ export default function HabitsScreen() {
 
   const handleDelete = () => {
     if (deleteConfirmId) {
-      const remainingAfterDelete = habits.filter(h => h.id !== deleteConfirmId);
-      
       deleteHabit(deleteConfirmId);
       setDeleteConfirmId(null);
-      
-      // Clear analysis if no habits left
-      if (remainingAfterDelete.length <= 1) {
-        clearAnalysis();
-      }
-      
       runAchievementCheck();
     }
   };
 
-  const handleToggleToday = (habitId: string) => {
+  const handleToggleToday = async (habitId: string) => {
     const habit = habits.find(h => h.id === habitId);
     const isCompleted = habit?.completions.includes(today);
+    const playerStats = usePlayerStore.getState().stats;
     
     // Toggle first
     toggleCompletion(habitId, today);
     
-    // Award XP based on action
+    // Award XP and Gold
     if (!isCompleted) {
+      let bonusXP = 0;
+      let bonusGold = 0;
+      
+      // Stat bonuses (scaled by level)
+      if (habit?.statType === 'strength') {
+        if (playerStats.strength >= 10) { bonusXP = 5; bonusGold = 5; }
+        else if (playerStats.strength >= 5) { bonusXP = 3; bonusGold = 2; }
+        else { bonusXP = playerStats.strength * 1; }
+      }
+      if (habit?.statType === 'focus') {
+        if (playerStats.focus >= 10) { bonusXP = 5; bonusGold = 5; }
+        else if (playerStats.focus >= 5) { bonusXP = 2; bonusGold = 3; }
+        else { bonusGold = playerStats.focus * 1; }
+      }
+      if (habit?.statType === 'consistency') {
+        if (playerStats.consistency >= 10) { bonusXP += 5; bonusGold += 5; }
+        else if (playerStats.consistency >= 5) { bonusXP += 3; bonusGold += 3; }
+        else { bonusXP += 1; bonusGold += 1; }
+      }
+      
+      // Rank multiplier
+      let rankMultiplier = 1;
+      const playerRank = usePlayerStore.getState().rank;
+      if (playerRank === 'D') rankMultiplier = 1.05;
+      else if (playerRank === 'C') rankMultiplier = 1.1;
+      else if (playerRank === 'B') rankMultiplier = 1.2;
+      else if (playerRank === 'A') rankMultiplier = 1.35;
+      else if (playerRank === 'S') rankMultiplier = 1.5;
+      
       const currentStreak = getStreak(habitId);
-      let xpAmount = 10;
-      if (currentStreak >= 30) xpAmount = 50;
-      else if (currentStreak >= 7) xpAmount = 25;
-      else if (currentStreak >= 3) xpAmount = 15;
+      let baseXP = 5;
+      if (currentStreak >= 30) baseXP = 20;
+      else if (currentStreak >= 7) baseXP = 12;
+      else if (currentStreak >= 3) baseXP = 8;
+      
+      const xpAmount = Math.floor((baseXP + bonusXP) * rankMultiplier);
+      const goldAmount = Math.floor((5 + bonusGold) * rankMultiplier);
       
       setEarnedXP(xpAmount);
       setShowXP(true);
       addXP(xpAmount);
+      addGold(goldAmount);
+      
+      // Check rank up with sound
+      const oldRank = usePlayerStore.getState().rank;
+      const totalXP = useGamificationStore.getState().xp;
+      usePlayerStore.getState().checkRankUp(totalXP);
+      const newRank = usePlayerStore.getState().rank;
+      
+      if (newRank !== oldRank) {
+      }
     } else {
+      // Undo penalty
       const currentStreak = getStreak(habitId);
       let xpAmount = -10;
       if (currentStreak >= 30) xpAmount = -50;
@@ -166,26 +203,40 @@ export default function HabitsScreen() {
       setEarnedXP(xpAmount);
       setShowXP(true);
       addXP(xpAmount);
+      addGold(-5);
     }
 
-    // Check achievements after a delay (wait for state to update)
+    // Check achievements and stat leveling after delay
     setTimeout(() => {
       const updatedHabits = useHabitStore.getState().habits;
       const totalCompletions = updatedHabits.reduce((sum, h) => sum + h.completions.length, 0);
-      const allStreaks = updatedHabits.map(h => getStreak(h.id));
-      const bestStreak = Math.max(...allStreaks, 0);
+      const bestStreak = Math.max(...updatedHabits.map(h => getStreak(h.id)), 0);
       const todayCompletions = updatedHabits.filter(h => h.completions.includes(today)).length;
       const perfectDays = todayCompletions === updatedHabits.length && updatedHabits.length > 0 ? 1 : 0;
       
-      checkAchievements({
-        totalCompletions,
-        bestStreak,
-        habitsCount: updatedHabits.length,
-        perfectDays,
-      });
+      checkAchievements({ totalCompletions, bestStreak, habitsCount: updatedHabits.length, perfectDays });
+
+      // Stat leveling - scaled per level
+      if (habit?.statType && !isCompleted) {
+        const freshStats = usePlayerStore.getState().stats;
+        const currentLevel = freshStats[habit.statType];
+        
+        // Calculate threshold for next level
+        let threshold = 0;
+        for (let i = 1; i <= currentLevel; i++) {
+          threshold += 5 * i;
+        }
+        
+        const statCompletions = updatedHabits
+          .filter(h => h.statType === habit.statType)
+          .reduce((sum, h) => sum + h.completions.length, 0);
+        
+        if (statCompletions >= threshold) {
+          usePlayerStore.getState().autoLevelStat(habit.statType);
+        }
+      }
     }, 300);
   };
-
   return (
     <SafeAreaWrapper>
       <ScrollView contentContainerStyle={{ padding: spacing.lg, paddingBottom: 100 }}>
@@ -262,6 +313,8 @@ export default function HabitsScreen() {
 
       {/* Achievement Unlocked Popup */}
       <AchievementPopup achievement={showAchievement} onHide={() => setShowAchievement(null)} />
+
+      <LevelUpPopup />
     </SafeAreaWrapper>
   );
 };

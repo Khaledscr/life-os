@@ -5,7 +5,6 @@ import { SafeAreaWrapper } from '../../src/components/SafeAreaWrapper';
 import { ThemedView } from '../../src/components/ThemedView';
 import { ThemedText } from '../../src/components/ThemedText';
 import { StatCard } from '../../src/components/StatCard';
-import { AIAnalysis } from '../../src/components/AIAnalysis';
 import { LevelProgress } from '../../src/components/LevelProgress';
 import { XPToast } from '../../src/components/XPToast';
 import { useTheme } from '../../src/theme/ThemeContext';
@@ -14,6 +13,8 @@ import { useHabitStore } from '../../src/store/useHabitStore';
 import { useGamificationStore } from '../../src/store/useGamificationStore';
 import { Ionicons } from '@expo/vector-icons';
 import { TodayFocus } from '../../src/components/TodayFocus';
+import { LevelUpPopup } from '../../src/components/LevelUpPopup';
+
 
 export default function HomeScreen() {
   const { colors, spacing } = useTheme();
@@ -21,7 +22,7 @@ export default function HomeScreen() {
   const goals = useGoalStore((state) => state.goals);
   const habits = useHabitStore((state) => state.habits);
   const getStreak = useHabitStore((state) => state.getStreak);
-  const { checkAchievements, level } = useGamificationStore();
+  const { checkAchievements, perfectDayStreak, checkDailyPenalty: checkGamificationDailyPenalty } = useGamificationStore();
   const [showXP, setShowXP] = useState(false);
   const [earnedXP, setEarnedXP] = useState(0);
 
@@ -29,14 +30,27 @@ export default function HomeScreen() {
   const completedGoals = goals.filter((g) => g.completed).length;
   
   const today = new Date().toISOString().split('T')[0];
-  const completedToday = habits.filter(h => h.completions.includes(today)).length;
-  const totalHabits = habits.length;
+  const todayDay = new Date().getDay();
+
+
+  const isHabitScheduledForDay = (habit: typeof habits[0], day: number) => {
+    switch (habit.frequency) {
+      case 'daily': return true;
+      case 'weekly': return day === 1;
+      case 'custom': return habit.customFrequencyDays.includes(day);
+      default: return true;
+    }
+  };
+
+  const todaysHabits = habits.filter(h => isHabitScheduledForDay(h, todayDay));
+  const completedToday = todaysHabits.filter(h => h.completions.includes(today)).length;
+  const totalToday = todaysHabits.length;
   const bestStreak = habits.reduce((max, h) => Math.max(max, getStreak(h.id)), 0);
 
   // Check achievements when habits change
   useEffect(() => {
     const totalCompletions = habits.reduce((sum, h) => sum + h.completions.length, 0);
-    const perfectDays = completedToday === totalHabits && totalHabits > 0 ? 1 : 0;
+    const perfectDays = completedToday === totalToday && totalToday > 0 ? 1 : 0;
     
     checkAchievements({
       totalCompletions,
@@ -44,7 +58,35 @@ export default function HomeScreen() {
       habitsCount: habits.length,
       perfectDays,
     });
-  }, [habits, completedToday, totalHabits, bestStreak]);
+
+    // Update perfect day streak
+    const store = useGamificationStore.getState();
+    const today = new Date().toISOString().split('T')[0];
+    const yesterday = new Date();
+    yesterday.setDate(yesterday.getDate() - 1);
+    const yesterdayStr = yesterday.toISOString().split('T')[0];
+
+    // Reset streak if missed yesterday AND not perfect today
+    if (store.lastActiveDate && store.lastActiveDate !== today && store.lastActiveDate !== yesterdayStr) {
+      if (completedToday < totalToday || totalToday === 0) {
+        useGamificationStore.setState({ perfectDayStreak: 0, lastActiveDate: '' });
+      }
+    }
+
+    if (completedToday === totalToday && totalToday > 0 && store.lastActiveDate !== today) {
+      // All completed = increase streak
+      useGamificationStore.setState({ 
+        perfectDayStreak: store.perfectDayStreak + 1,
+        lastActiveDate: today 
+      });
+    } else if (completedToday < totalToday && store.lastActiveDate === today) {
+      // Was perfect but now incomplete = decrease streak
+      useGamificationStore.setState({ 
+        perfectDayStreak: Math.max(0, store.perfectDayStreak - 1),
+        lastActiveDate: '' 
+      });
+    }
+  }, [habits, completedToday, totalToday, bestStreak]);
 
   const getGreeting = () => {
     const hour = new Date().getHours();
@@ -74,16 +116,16 @@ export default function HomeScreen() {
         {/* Stats Grid */}
         <View style={{ flexDirection: 'row', gap: spacing.sm, marginBottom: spacing.lg }}>
           <StatCard
-            title="Habits Done"
-            value={`${completedToday}/${totalHabits}`}
-            subtitle="Today"
+            title="Today's Habits"
+            value={`${completedToday}/${totalToday}`}
+            subtitle="Done"
             icon="checkmark-circle"
             color={colors.primary}
           />
           <StatCard
-            title="Best Streak"
-            value={`${bestStreak}`}
-            subtitle="Days"
+            title="Perfect Days"
+            value={`${perfectDayStreak}`}
+            subtitle="In a row"
             icon="flame"
             color={colors.success}
           />
@@ -106,10 +148,7 @@ export default function HomeScreen() {
           />
         </View>
 
-        {/* AI Coach Section */}
-        <AIAnalysis />
-
-                {/* Quick Actions */}
+        {/* Quick Actions */}
         <ThemedText variant="h2" style={{ marginBottom: spacing.md }}>
           Quick Actions
         </ThemedText>
@@ -156,6 +195,8 @@ export default function HomeScreen() {
 
       {/* XP Toast */}
       <XPToast xp={earnedXP} visible={showXP} onHide={() => setShowXP(false)} />
+
+        <LevelUpPopup />
     </SafeAreaWrapper>
   );
 };

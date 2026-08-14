@@ -2,10 +2,11 @@ export interface Habit {
   id: string;
   title: string;
   description: string;
-  goalId: string | null; // Linked goal
+  goalId: string | null;
   frequency: 'daily' | 'weekly' | 'custom';
-  customFrequencyDays: number[]; // Days of week (0-6, Sunday-Saturday)
-  completions: string[]; // Array of ISO date strings
+  customFrequencyDays: number[];
+  completions: string[];
+  statType: 'strength' | 'endurance' | 'focus' | 'consistency' | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -16,6 +17,7 @@ export interface CreateHabitInput {
   goalId: string | null;
   frequency: 'daily' | 'weekly' | 'custom';
   customFrequencyDays: number[];
+  statType: 'strength' | 'endurance' | 'focus' | 'consistency' | null;
 }
 
 export type UpdateHabitInput = Partial<CreateHabitInput>;

@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import { getStorageProvider } from '../storage/storageFactory';
 import { Goal, CreateGoalInput, UpdateGoalInput } from '../types/goal';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 
 interface GoalState {
   goals: Goal[];
@@ -60,20 +61,7 @@ export const useGoalStore = create<GoalState>()(
     }),
     {
       name: 'goals-storage',
-      storage: createJSONStorage(() => ({
-        getItem: async (name: string) => {
-          const storage = getStorageProvider();
-          return await storage.getItem(name);
-        },
-        setItem: async (name: string, value: any) => {
-          const storage = getStorageProvider();
-          await storage.setItem(name, value);
-        },
-        removeItem: async (name: string) => {
-          const storage = getStorageProvider();
-          await storage.removeItem(name);
-        },
-      })),
+      storage: createJSONStorage(() => AsyncStorage),
     }
   )
 );

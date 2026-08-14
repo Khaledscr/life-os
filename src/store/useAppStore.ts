@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import { getStorageProvider } from '../storage/storageFactory';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 
 interface AppState {
   isOnboarded: boolean;
@@ -23,20 +24,7 @@ export const useAppStore = create<AppState>()(
     }),
     {
       name: 'app-storage',
-      storage: createJSONStorage(() => ({
-        getItem: async (name: string) => {
-          const storage = getStorageProvider();
-          return await storage.getItem(name);
-        },
-        setItem: async (name: string, value: any) => {
-          const storage = getStorageProvider();
-          await storage.setItem(name, value);
-        },
-        removeItem: async (name: string) => {
-          const storage = getStorageProvider();
-          await storage.removeItem(name);
-        },
-      })),
+      storage: createJSONStorage(() => AsyncStorage),
     }
   )
 );

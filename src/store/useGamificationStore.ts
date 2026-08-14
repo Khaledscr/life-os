@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 
 export interface Achievement {
   id: string;
@@ -18,6 +19,10 @@ interface GamificationState {
   achievementQueue: Achievement[];
   perfectDaysCount: number;
   lastPerfectDay: string | null;
+  perfectDayStreak: number;
+  lastActiveDate: string | null;
+  didLevelUp: boolean;
+  levelsGained: number;
   addXP: (amount: number) => void;
   checkAchievements: (stats: {
     totalCompletions: number;
@@ -29,9 +34,14 @@ interface GamificationState {
   clearNewlyUnlocked: () => void;
   clearNewlyLost: () => void;
   showNextAchievement: () => void;
+  checkDailyPenalty: () => void;
+  resetStreak: () => void;
+  clearLevelUp: () => void;
 }
 
-const XP_PER_LEVEL = 100;
+const getXPForLevel = (level: number): number => {
+  return Math.floor(100 * Math.pow(1.3, level - 1));
+};
 
 const ACHIEVEMENTS: Omit<Achievement, 'unlockedAt'>[] = [
   { id: 'first_habit', title: 'First Step', description: 'Create your first habit', icon: '🌱' },
@@ -48,28 +58,6 @@ const ACHIEVEMENTS: Omit<Achievement, 'unlockedAt'>[] = [
   { id: 'five_goals', title: 'Goal Setter', description: 'Create 5 goals', icon: '🎯' },
 ];
 
-const storage = createJSONStorage(() => {
-  if (typeof window !== 'undefined') {
-    return {
-      getItem: async (name: string) => {
-        const value = localStorage.getItem(name);
-        return value ? JSON.parse(value) : null;
-      },
-      setItem: async (name: string, value: any) => {
-        localStorage.setItem(name, JSON.stringify(value));
-      },
-      removeItem: async (name: string) => {
-        localStorage.removeItem(name);
-      },
-    };
-  }
-  return {
-    getItem: async () => null,
-    setItem: async () => {},
-    removeItem: async () => {},
-  };
-});
-
 export const useGamificationStore = create<GamificationState>()(
   persist(
     (set, get) => ({
@@ -81,130 +69,136 @@ export const useGamificationStore = create<GamificationState>()(
       achievementQueue: [],
       perfectDaysCount: 0,
       lastPerfectDay: null,
+      perfectDayStreak: 0,
+      lastActiveDate: null,
+      didLevelUp: false,
+      levelsGained: 0,
 
       addXP: (amount) => {
         set((state) => {
-          const newXP = Math.max(0, state.xp + amount);
-          const newLevel = Math.floor(newXP / XP_PER_LEVEL) + 1;
-          return { xp: newXP, level: newLevel };
+          const oldLevel = state.level;
+          const newXP = state.xp + amount;
+          let newLevel = 1;
+          let totalNeeded = 0;
+          
+          while (true) {
+            const needed = getXPForLevel(newLevel);
+            if (newXP >= totalNeeded + needed) {
+              totalNeeded += needed;
+              newLevel++;
+            } else {
+              break;
+            }
+          }
+          
+          if (newLevel < 1) newLevel = 1;
+          if (newXP < 0) {
+            return { xp: 0, level: 1, didLevelUp: false, levelsGained: 0 };
+          }
+          
+          const levelsGained = newLevel - oldLevel;  // 👈 How many levels gained
+          
+          return { 
+            xp: newXP, 
+            level: newLevel,
+            didLevelUp: levelsGained > 0,
+            levelsGained: levelsGained,  // 👈 Pass to popup
+          };
         });
       },
 
       checkAchievements: (stats) => {
-      const { achievements, perfectDaysCount, lastPerfectDay, achievementQueue } = get();
-      const newAchievements: Achievement[] = [];
-      let newlyLostAchievement: Achievement | null = null;
+        const { achievements, perfectDaysCount, lastPerfectDay, achievementQueue } = get();
+        const newAchievements: Achievement[] = [];
 
-      // Track perfect days
-      const today = new Date().toISOString().split('T')[0];
-      let newPerfectDaysCount = perfectDaysCount;
-      
-      // A perfect day = completed all habits AND has at least 2 habits
-      const isTodayPerfect = stats.perfectDays >= 1 && stats.habitsCount >= 2;
-      
-      if (isTodayPerfect && lastPerfectDay !== today) {
-        newPerfectDaysCount = perfectDaysCount + 1;
-        set({ perfectDaysCount: newPerfectDaysCount, lastPerfectDay: today });
-      }
-
-      // Permanent achievements - never lost once unlocked
-      const PERMANENT = [
-        'first_habit', 'first_completion', 'perfect_day',
-        'streak_3', 'streak_7', 'streak_30',
-        'ten_completions', 'fifty_completions', 'hundred_completions',
-        'three_habits', 'perfect_week', 'five_goals'
-      ];
-
-      const updatedAchievements = achievements.map(achievement => {
-        let shouldBeUnlocked = false;
-
-        switch (achievement.id) {
-          case 'first_habit':
-            // Unlock when at least 1 habit exists
-            shouldBeUnlocked = stats.habitsCount >= 1;
-            break;
-            
-          case 'first_completion':
-            // Unlock when at least 1 completion exists
-            shouldBeUnlocked = stats.totalCompletions >= 1;
-            break;
-            
-          case 'streak_3':
-            shouldBeUnlocked = stats.bestStreak >= 3;
-            break;
-            
-          case 'streak_7':
-            shouldBeUnlocked = stats.bestStreak >= 7;
-            break;
-            
-          case 'streak_30':
-            shouldBeUnlocked = stats.bestStreak >= 30;
-            break;
-            
-          case 'ten_completions':
-            shouldBeUnlocked = stats.totalCompletions >= 10;
-            break;
-            
-          case 'fifty_completions':
-            shouldBeUnlocked = stats.totalCompletions >= 50;
-            break;
-            
-          case 'hundred_completions':
-            shouldBeUnlocked = stats.totalCompletions >= 100;
-            break;
-            
-          case 'three_habits':
-            shouldBeUnlocked = stats.habitsCount >= 3;
-            break;
-            
-          case 'perfect_day':
-            // Unlock on first perfect day (2+ habits all completed)
-            shouldBeUnlocked = newPerfectDaysCount >= 1;
-            break;
-            
-          case 'perfect_week':
-            // Unlock on 7 perfect days
-            shouldBeUnlocked = newPerfectDaysCount >= 7;
-            break;
-            
-          case 'five_goals':
-            shouldBeUnlocked = stats.habitsCount >= 5;
-            break;
-        }
-
-        // Just unlocked - add to new achievements list
-        if (shouldBeUnlocked && !achievement.unlockedAt) {
-          const unlockedAchievement = { ...achievement, unlockedAt: new Date().toISOString() };
-          newAchievements.push(unlockedAchievement);
-          return unlockedAchievement;
-        }
+        const today = new Date().toISOString().split('T')[0];
+        let newPerfectDaysCount = perfectDaysCount;
         
-        // Permanent achievements stay unlocked forever
-        if (PERMANENT.includes(achievement.id) && achievement.unlockedAt) {
-          return achievement;
+        const isTodayPerfect = stats.perfectDays >= 1 && stats.habitsCount >= 2;
+        
+        if (isTodayPerfect && lastPerfectDay !== today) {
+          newPerfectDaysCount = perfectDaysCount + 1;
+          set({ perfectDaysCount: newPerfectDaysCount, lastPerfectDay: today });
         }
 
-        return achievement;
-      });
+        const PERMANENT = [
+          'first_habit', 'first_completion', 'perfect_day',
+          'streak_3', 'streak_7', 'streak_30',
+          'ten_completions', 'fifty_completions', 'hundred_completions',
+          'three_habits', 'perfect_week', 'five_goals'
+        ];
 
-      // Update queue with new achievements
-      const updatedQueue = [...achievementQueue, ...newAchievements];
-      
-      set({ 
-        achievements: updatedAchievements,
-        achievementQueue: updatedQueue,
-      });
+        const updatedAchievements = achievements.map(achievement => {
+          let shouldBeUnlocked = false;
 
-      // Show first achievement if nothing is currently showing
-      const currentState = get();
-      if (!currentState.newlyUnlocked && updatedQueue.length > 0) {
-        const [first, ...rest] = updatedQueue;
-        set({
-          newlyUnlocked: first,
-          achievementQueue: rest,
+          switch (achievement.id) {
+            case 'first_habit':
+              shouldBeUnlocked = stats.habitsCount >= 1;
+              break;
+            case 'first_completion':
+              shouldBeUnlocked = stats.totalCompletions >= 1;
+              break;
+            case 'streak_3':
+              shouldBeUnlocked = stats.bestStreak >= 3;
+              break;
+            case 'streak_7':
+              shouldBeUnlocked = stats.bestStreak >= 7;
+              break;
+            case 'streak_30':
+              shouldBeUnlocked = stats.bestStreak >= 30;
+              break;
+            case 'ten_completions':
+              shouldBeUnlocked = stats.totalCompletions >= 10;
+              break;
+            case 'fifty_completions':
+              shouldBeUnlocked = stats.totalCompletions >= 50;
+              break;
+            case 'hundred_completions':
+              shouldBeUnlocked = stats.totalCompletions >= 100;
+              break;
+            case 'three_habits':
+              shouldBeUnlocked = stats.habitsCount >= 3;
+              break;
+            case 'perfect_day':
+              shouldBeUnlocked = newPerfectDaysCount >= 1;
+              break;
+            case 'perfect_week':
+              shouldBeUnlocked = newPerfectDaysCount >= 7;
+              break;
+            case 'five_goals':
+              shouldBeUnlocked = stats.habitsCount >= 5;
+              break;
+          }
+
+          if (shouldBeUnlocked && !achievement.unlockedAt) {
+            const unlockedAchievement = { ...achievement, unlockedAt: new Date().toISOString() };
+            newAchievements.push(unlockedAchievement);
+            return unlockedAchievement;
+          }
+          
+          if (PERMANENT.includes(achievement.id) && achievement.unlockedAt) {
+            return achievement;
+          }
+
+          return achievement;
         });
-      }
-    },
+
+        const updatedQueue = [...achievementQueue, ...newAchievements];
+        
+        set({ 
+          achievements: updatedAchievements,
+          achievementQueue: updatedQueue,
+        });
+
+        const currentState = get();
+        if (!currentState.newlyUnlocked && updatedQueue.length > 0) {
+          const [first, ...rest] = updatedQueue;
+          set({
+            newlyUnlocked: first,
+            achievementQueue: rest,
+          });
+        }
+      },
 
       showNextAchievement: () => {
         const { achievementQueue } = get();
@@ -221,19 +215,48 @@ export const useGamificationStore = create<GamificationState>()(
 
       getLevelProgress: () => {
         const { xp, level } = get();
-        const currentLevelXP = (level - 1) * XP_PER_LEVEL;
-        const nextLevelXP = level * XP_PER_LEVEL;
-        const progress = xp - currentLevelXP;
-        const percent = Math.round((progress / XP_PER_LEVEL) * 100);
-        return { current: progress, next: XP_PER_LEVEL, percent };
+        
+        // Total XP needed to reach current level
+        let xpForPreviousLevels = 0;
+        for (let i = 1; i < level; i++) {
+          xpForPreviousLevels += getXPForLevel(i);
+        }
+        
+        const currentLevelXP = xp - xpForPreviousLevels;
+        const needed = getXPForLevel(level);
+        const percent = Math.round((currentLevelXP / needed) * 100);
+        
+        return { current: currentLevelXP, next: needed, percent };
       },
 
       clearNewlyUnlocked: () => set({ newlyUnlocked: null }),
       clearNewlyLost: () => set({ newlyLost: null }),
+      clearLevelUp: () => set({ didLevelUp: false }),
+
+      checkDailyPenalty: () => {
+        const today = new Date().toISOString().split('T')[0];
+        const { lastActiveDate, perfectDayStreak } = get();
+        
+        if (lastActiveDate === today) return;
+        
+        if (lastActiveDate) {
+          const yesterday = new Date();
+          yesterday.setDate(yesterday.getDate() - 1);
+          const yesterdayStr = yesterday.toISOString().split('T')[0];
+          
+          if (lastActiveDate !== yesterdayStr && lastActiveDate !== today) {
+            set({ perfectDayStreak: 0 });
+          }
+        }
+        
+        set({ lastActiveDate: today });
+      },
+
+      resetStreak: () => set({ perfectDayStreak: 0 }),
     }),
     {
       name: 'gamification-storage',
-      storage: storage,
+      storage: createJSONStorage(() => AsyncStorage),
     }
   )
 );

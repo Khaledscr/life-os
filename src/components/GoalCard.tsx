@@ -56,50 +56,63 @@ export const GoalCard: React.FC<GoalCardProps> = ({
                 {goal.description}
               </ThemedText>
             ) : null}
-            <View style={{ flexDirection: 'row', gap: spacing.md, marginTop: spacing.xs }}>
-  
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs, marginTop: spacing.xs }}>
               {goal.targetDate && (
-                <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: spacing.xs }}>
-                  {(() => {
-                    const today = new Date();
-                    today.setHours(0, 0, 0, 0);
-                    const target = new Date(goal.targetDate);
-                    target.setHours(0, 0, 0, 0);
-                    const diffDays = Math.ceil((target.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
-                    
-                    if (goal.completed) {
-                      return (
-                        <Badge text="Completed" color={colors.success} icon="✅" />
-                      );
-                    } else if (diffDays < 0) {
-                      return (
-                        <Badge text={`Overdue by ${Math.abs(diffDays)} days`} color={colors.error} icon="⚠️" />
-                      );
-                    } else if (diffDays === 0) {
-                      return (
-                        <Badge text="Due today!" color={colors.warning} icon="📅" />
-                      );
-                    } else if (diffDays <= 3) {
-                      return (
-                        <Badge text={`${diffDays} days left`} color={colors.warning} icon="⏰" />
-                      );
-                    } else {
-                      return (
-                        <Badge text={`Due ${target.toLocaleDateString()}`} color={colors.accent} icon="📅" />
-                      );
-                    }
-                  })()}
-                </View>
+                (() => {
+                  const today = new Date();
+                  today.setHours(0, 0, 0, 0);
+                  const target = new Date(goal.targetDate);
+                  target.setHours(0, 0, 0, 0);
+                  const diffDays = Math.ceil((target.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
+                  
+                  if (goal.completed) {
+                    return <Badge text="Completed" color={colors.success} icon="✅" />;
+                  } else if (diffDays < 0) {
+                    return <Badge text={`Overdue by ${Math.abs(diffDays)} days`} color={colors.error} icon="⚠️" />;
+                  } else if (diffDays === 0) {
+                    return <Badge text="Due today!" color={colors.warning} icon="📅" />;
+                  } else if (diffDays <= 3) {
+                    return <Badge text={`${diffDays} days left`} color={colors.warning} icon="⏰" />;
+                  } else {
+                    return <Badge text={`Due ${target.toLocaleDateString()}`} color={colors.accent} icon="📅" />;
+                  }
+                })()
               )}
               {linkedHabitsCount > 0 && (
-                <ThemedText variant="caption" color="textSecondary">
-                  🔗 {linkedHabitsCount} habit{linkedHabitsCount > 1 ? 's' : ''}
-                </ThemedText>
+                <Badge text={`${linkedHabitsCount} habit${linkedHabitsCount > 1 ? 's' : ''}`} color={colors.secondary} icon="🔗" />
               )}
             </View>
           </View>
         </View>
       </TouchableOpacity>
+
+      {/* Progress Bar - OUTSIDE TouchableOpacity */}
+      {goal.trackProgress && goal.targetValue > 0 && (
+      <View style={{ marginTop: spacing.sm }}>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 4 }}>
+          <ThemedText variant="caption" color="textSecondary">Progress</ThemedText>
+          <ThemedText variant="caption" style={{ fontWeight: '700', color: colors.primary }}>
+            {goal.targetValue !== goal.startValue 
+              ? Math.round(((goal.currentValue - goal.startValue) / (goal.targetValue - goal.startValue)) * 100)
+              : 0}%
+          </ThemedText>
+        </View>
+        <View style={{ height: 8, backgroundColor: colors.border, borderRadius: 4, overflow: 'hidden' }}>
+          <View style={{
+            height: '100%',
+            width: `${goal.targetValue !== goal.startValue 
+              ? Math.min(100, Math.max(0, Math.round(((goal.currentValue - goal.startValue) / (goal.targetValue - goal.startValue)) * 100)))
+              : 0}%`,
+            backgroundColor: goal.currentValue >= goal.targetValue ? colors.success : colors.primary,
+            borderRadius: 4,
+          }} />
+        </View>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 2 }}>
+          <ThemedText variant="caption" color="textSecondary">{goal.startValue} → {goal.currentValue} {goal.unit}</ThemedText>
+          <ThemedText variant="caption" color="textSecondary">🎯 {goal.targetValue} {goal.unit}</ThemedText>
+        </View>
+      </View>
+    )}
 
       <View
         style={{

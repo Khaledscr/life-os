@@ -1,5 +1,6 @@
 import React from 'react';
-import { SafeAreaView, StatusBar, Platform } from 'react-native';
+import { StatusBar } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTheme } from '../theme/ThemeContext';
 
 interface SafeAreaWrapperProps {
@@ -7,18 +8,13 @@ interface SafeAreaWrapperProps {
 }
 
 export const SafeAreaWrapper: React.FC<SafeAreaWrapperProps> = ({ children }) => {
-  const { colors, isDark } = useTheme();
+  const { colors } = useTheme();
 
   return (
-    <SafeAreaView 
-      style={{ 
-        flex: 1, 
-        backgroundColor: colors.background,
-      }}
-    >
+    <SafeAreaView style={{ flex: 1, backgroundColor: '#0A0A1A' }} edges={['top', 'bottom']}>
       <StatusBar 
-        barStyle={isDark ? 'light-content' : 'dark-content'}
-        backgroundColor={colors.background}
+        barStyle="light-content"
+        backgroundColor="#0A0A1A"
       />
       {children}
     </SafeAreaView>

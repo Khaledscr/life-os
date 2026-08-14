@@ -35,6 +35,7 @@ export const HabitForm: React.FC<HabitFormProps> = ({
   const [frequency, setFrequency] = useState<'daily' | 'weekly' | 'custom'>('daily');
   const [customDays, setCustomDays] = useState<number[]>([]);
   const [selectedGoalId, setSelectedGoalId] = useState<string | null>(null);
+  const [statType, setStatType] = useState<string | null>(null);
 
   useEffect(() => {
     if (visible) {
@@ -44,12 +45,14 @@ export const HabitForm: React.FC<HabitFormProps> = ({
         setFrequency(initialData.frequency || 'daily');
         setCustomDays(initialData.customFrequencyDays || []);
         setSelectedGoalId(initialData.goalId);
+        setStatType(initialData.statType || null);
       } else {
         setTitle('');
         setDescription('');
         setFrequency('daily');
         setCustomDays([]);
         setSelectedGoalId(null);
+        setStatType(null);
       }
     }
   }, [visible]);
@@ -63,6 +66,7 @@ export const HabitForm: React.FC<HabitFormProps> = ({
       frequency,
       customFrequencyDays: frequency === 'custom' ? customDays : [],
       goalId: selectedGoalId,
+      statType: statType as Habit['statType'] || null,
     });
 
     onClose();
@@ -177,6 +181,31 @@ export const HabitForm: React.FC<HabitFormProps> = ({
                   </View>
                 </View>
               )}
+
+              <ThemedText variant="label" style={{ marginBottom: spacing.xs }}>Improves (Stat)</ThemedText>
+              <View style={{ flexDirection: 'row', gap: spacing.xs, marginBottom: spacing.md, flexWrap: 'wrap' }}>
+                {[
+                  { key: 'strength', label: '💪 Strength', desc: 'Physical' },
+                  { key: 'endurance', label: '🏃 Endurance', desc: 'Stamina' },
+                  { key: 'focus', label: '🧠 Focus', desc: 'Mental' },
+                  { key: 'consistency', label: '⚡ Consistency', desc: 'Routine' },
+                ].map((stat) => (
+                  <TouchableOpacity
+                    key={stat.key}
+                    onPress={() => setStatType(stat.key)}
+                    style={{
+                      paddingHorizontal: spacing.sm,
+                      paddingVertical: spacing.xs,
+                      borderRadius: 8,
+                      backgroundColor: statType === stat.key ? colors.primary : colors.border,
+                    }}
+                  >
+                    <ThemedText variant="caption" style={{ color: statType === stat.key ? '#FFF' : colors.text }}>
+                      {stat.label}
+                    </ThemedText>
+                  </TouchableOpacity>
+                ))}
+              </View>
 
               {/* Goal Linking */}
               {availableGoals.length > 0 && (

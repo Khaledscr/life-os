@@ -4,6 +4,11 @@ export interface Goal {
   description: string;
   targetDate: string | null;
   completed: boolean;
+  startValue: number;       // Starting point
+  currentValue: number;     // Current progress
+  targetValue: number;      // Target value
+  unit: string;             // Unit
+  trackProgress: boolean;   // Enable progress tracking
   createdAt: string;
   updatedAt: string;
 }

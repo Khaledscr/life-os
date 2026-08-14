@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Habit, CreateHabitInput, UpdateHabitInput } from '../types/habit';
 
 interface HabitState {
@@ -12,30 +13,6 @@ interface HabitState {
   getStreak: (habitId: string) => number;
   getHabitsByGoal: (goalId: string) => Habit[];
 }
-
-// Move storage creation outside the store
-const storage = createJSONStorage(() => {
-  // Use a simple in-memory fallback for web
-  if (typeof window !== 'undefined') {
-    return {
-      getItem: async (name: string) => {
-        const value = localStorage.getItem(name);
-        return value ? JSON.parse(value) : null;
-      },
-      setItem: async (name: string, value: any) => {
-        localStorage.setItem(name, JSON.stringify(value));
-      },
-      removeItem: async (name: string) => {
-        localStorage.removeItem(name);
-      },
-    };
-  }
-  return {
-    getItem: async () => null,
-    setItem: async () => {},
-    removeItem: async () => {},
-  };
-});
 
 export const useHabitStore = create<HabitState>()(
   persist(
@@ -51,6 +28,7 @@ export const useHabitStore = create<HabitState>()(
           frequency: input.frequency,
           customFrequencyDays: input.customFrequencyDays || [],
           completions: [],
+          statType: input.statType || null,  // 👈 Add this line
           createdAt: new Date().toISOString(),
           updatedAt: new Date().toISOString(),
         };
@@ -149,7 +127,7 @@ export const useHabitStore = create<HabitState>()(
     }),
     {
       name: 'habits-storage',
-      storage: storage,
+      storage: createJSONStorage(() => AsyncStorage),
     }
   )
 );
