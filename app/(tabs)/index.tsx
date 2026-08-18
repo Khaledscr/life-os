@@ -14,6 +14,7 @@ import { useGamificationStore } from '../../src/store/useGamificationStore';
 import { Ionicons } from '@expo/vector-icons';
 import { TodayFocus } from '../../src/components/TodayFocus';
 import { LevelUpPopup } from '../../src/components/LevelUpPopup';
+import { getLocalDate } from '../../src/utils/date';
 
 
 export default function HomeScreen() {
@@ -29,7 +30,7 @@ export default function HomeScreen() {
   const activeGoals = goals.filter((g) => !g.completed).length;
   const completedGoals = goals.filter((g) => g.completed).length;
   
-  const today = new Date().toISOString().split('T')[0];
+  const today = getLocalDate();
   const todayDay = new Date().getDay();
 
 

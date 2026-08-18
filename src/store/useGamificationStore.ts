@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { getLocalDate } from '../utils/date';
 
 export interface Achievement {
   id: string;
@@ -111,7 +112,7 @@ export const useGamificationStore = create<GamificationState>()(
         const { achievements, perfectDaysCount, lastPerfectDay, achievementQueue } = get();
         const newAchievements: Achievement[] = [];
 
-        const today = new Date().toISOString().split('T')[0];
+        const today = getLocalDate();
         let newPerfectDaysCount = perfectDaysCount;
         
         const isTodayPerfect = stats.perfectDays >= 1 && stats.habitsCount >= 2;
@@ -242,7 +243,7 @@ export const useGamificationStore = create<GamificationState>()(
         if (lastActiveDate) {
           const yesterday = new Date();
           yesterday.setDate(yesterday.getDate() - 1);
-          const yesterdayStr = yesterday.toISOString().split('T')[0];
+          const yesterdayStr = getLocalDate(yesterday);
           
           if (lastActiveDate !== yesterdayStr && lastActiveDate !== today) {
             set({ perfectDayStreak: 0 });

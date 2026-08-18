@@ -18,6 +18,7 @@ import { Habit, CreateHabitInput } from '../../src/types/habit';
 import { Ionicons } from '@expo/vector-icons';
 import { usePlayerStore } from '../../src/store/usePlayerStore';
 import { LevelUpPopup } from '../../src/components/LevelUpPopup';
+import { getLocalDate } from '../../src/utils/date';
 
 export default function HabitsScreen() {
   const { colors, spacing } = useTheme();
@@ -43,7 +44,7 @@ export default function HabitsScreen() {
   const [showAchievement, setShowAchievement] = useState<Achievement | null>(null);
   const isShowingRef = useRef(false);
 
-  const today = new Date().toISOString().split('T')[0];
+  const today = getLocalDate();
   const completedToday = habits.filter(h => h.completions.includes(today)).length;
 
   // Watch for new achievements

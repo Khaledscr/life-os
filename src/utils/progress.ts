@@ -1,5 +1,6 @@
 import { Goal } from '../types/goal';
 import { Habit } from '../types/habit';
+import { getLocalDate } from '../utils/date';
 
 export interface GoalProgress {
   goalId: string;
@@ -36,7 +37,7 @@ export interface WeeklyStats {
 
 export function calculateGoalProgress(goal: Goal, habits: Habit[]): GoalProgress {
   const goalHabits = habits.filter(h => h.goalId === goal.id);
-  const today = new Date().toISOString().split('T')[0];
+  const today = getLocalDate();
 
   const habitsProgress: HabitProgress[] = goalHabits.map(habit => ({
     habitId: habit.id,
@@ -121,7 +122,7 @@ export function calculateWeeklyStats(habits: Habit[]): WeeklyStats {
   for (let i = 0; i < 7; i++) {
     const date = new Date(weekStart);
     date.setDate(weekStart.getDate() + i);
-    const dateStr = date.toISOString().split('T')[0];
+    const dateStr = getLocalDate(date);
     
     const completions = habits.reduce((count, habit) => {
       return count + (habit.completions.includes(dateStr) ? 1 : 0);
@@ -135,8 +136,8 @@ export function calculateWeeklyStats(habits: Habit[]): WeeklyStats {
   const totalCompletions = days.reduce((sum, d) => sum + d.count, 0);
 
   return {
-    startDate: weekStart.toISOString().split('T')[0],
-    endDate: today.toISOString().split('T')[0],
+    startDate: getLocalDate(weekStart),
+    endDate: getLocalDate(today),
     totalCompletions,
     bestDay: bestDay.date,
     bestDayCount: bestDay.count,
@@ -156,7 +157,7 @@ export function getDateRange(startDate: string, endDate: string): string[] {
   const end = new Date(endDate);
 
   while (current <= end) {
-    dates.push(current.toISOString().split('T')[0]);
+    dates.push(getLocalDate(current));
     current.setDate(current.getDate() + 1);
   }
 

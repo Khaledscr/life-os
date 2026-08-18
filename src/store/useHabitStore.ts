@@ -52,33 +52,33 @@ export const useHabitStore = create<HabitState>()(
       },
 
       toggleCompletion: (habitId, date) => {
-      set((state) => ({
-        habits: state.habits.map((habit) => {
-          if (habit.id !== habitId) return habit;
-          
-          // Check if already completed
-          const isCompleted = habit.completions.includes(date);
-          
-          // Prevent duplicate completion
-          if (isCompleted) {
-            const completions = habit.completions.filter((d) => d !== date);
-            return { ...habit, completions, updatedAt: new Date().toISOString() };
-          }
-          
-          // Prevent future dates
-          const today = new Date().toISOString().split('T')[0];
-          if (date > today) {
-            return habit; // Don't allow future completions
-          }
-          
-          return {
-            ...habit,
-            completions: [...habit.completions, date],
-            updatedAt: new Date().toISOString(),
-          };
-        }),
-      }));
-    },
+        set((state) => ({
+          habits: state.habits.map((habit) => {
+            if (habit.id !== habitId) return habit;
+            
+            const isCompleted = habit.completions.includes(date);
+            
+            if (isCompleted) {
+              const completions = habit.completions.filter((d) => d !== date);
+              return { ...habit, completions, updatedAt: new Date().toISOString() };
+            }
+            
+            // Use local date instead of UTC
+            const now = new Date();
+            const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+            
+            if (date > today) {
+              return habit;
+            }
+            
+            return {
+              ...habit,
+              completions: [...habit.completions, date],
+              updatedAt: new Date().toISOString(),
+            };
+          }),
+        }));
+      },
 
       isCompletedOnDate: (habitId, date) => {
         const habit = get().habits.find((h) => h.id === habitId);

@@ -7,6 +7,7 @@ import { useHabitStore } from '../store/useHabitStore';
 import { useGoalStore } from '../store/useGoalStore';
 import { useGamificationStore } from '../store/useGamificationStore';
 import { Ionicons } from '@expo/vector-icons';
+import { getLocalDate } from '../utils/date';
 
 export const TodayFocus: React.FC = () => {
   const { colors, spacing } = useTheme();
@@ -16,7 +17,7 @@ export const TodayFocus: React.FC = () => {
   const goals = React.useMemo(() => allGoals.filter(g => !g.completed), [allGoals]);
   const addXP = useGamificationStore((state) => state.addXP);
 
-  const today = new Date().toISOString().split('T')[0];
+  const today = getLocalDate();
   const todayDay = new Date().getDay(); // 0=Sun, 1=Mon, ...
 
   // Filter habits that are scheduled for today
